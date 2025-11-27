@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>FoodExpress • Premium Delivery</title>
+  <meta name="theme-color" content="#ff3d32">
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
+  
+  <!-- Razorpay Checkout Script -->
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <style>
+    :root {
+      --primary: #ff3d32;
+      --primary-dark: #d32f2f;
+      --secondary: #101828;
+      --success: #12b76a;
+      --bg: #f9fafb;
+      --card-bg: #ffffff;
+      --text-main: #1d2939;
+      --text-sub: #667085;
+      --border: #eaecf0;
+      --shadow-lg: 0 12px 16px -4px rgba(16, 24, 40, 0.08);
+      --radius: 16px;
+      --nav-height: 72px;
+    }
+    
+    [data-theme="dark"] {
+      --bg: #0c111d;
+      --card-bg: #161b26;
+      --text-main: #f9fafb;
+      --text-sub: #98a2b3;
+      --border: #344054;
+    }
+
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text-main);
+      padding-top: var(--nav-height);
+      min-height: 100vh;
+      transition: background 0.3s;
+    }
+
+    header {
+      position: fixed; top: 0; left: 0; right: 0; height: var(--nav-height);
+      background: rgba(255, 255, 255, 0.9); backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border); z-index: 1000;
+    }
+    [data-theme="dark"] header { background: rgba(12, 17, 29, 0.9); }
+
+    .container { max-width: 1200px; margin: 0 auto; padding: 0 20px; height: 100%; }
+    .nav-inner { display: flex; justify-content: space-between; align-items: center; height: 100%; }
+
+    .logo {
+      font-size: 24px; font-weight: 800; color: var(--primary);
+      text-decoration: none; display: flex; align-items: center; gap: 8px; cursor: pointer;
+    }
+
+    .nav-links { display: flex; gap: 32px; }
+    .nav-links a {
+      color: var(--text-sub); font-weight: 600; text-decoration: none;
+      font-size: 15px; transition: 0.2all; position: relative;
+    }
+    .nav-links a:hover, .nav-links a.active { color: var(--primary); }
+    .nav-links a.active::after {
+        content: ''; position: absolute; bottom: -26px; left: 0; width: 100%; height: 3px; background: var(--primary); border-radius: 4px 4px 0 0;
+    }
+
+    .hero {
+      text-align: center; padding: 60px 20px;
+      background: linear-gradient(135deg, #fff5f5 0%, #fff0f0 100%);
+      margin-bottom: 40px; border-radius: 0 0 40px 40px;
+    }
+    [data-theme="dark"] .hero { background: linear-gradient(135deg, #2a1010 0%, #1a0808 100%); }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 28px; padding-bottom: 80px; }
+
+    .card {
+      background: var(--card-bg); border-radius: var(--radius); border: 1px solid var(--border);
+      overflow: hidden; transition: all 0.3s ease;
+    }
+    .card:hover { transform: translateY(-8px); box-shadow: var(--shadow-lg); }
+
+    .tracking-wrapper { max-width: 600px; margin: 0 auto; background: var(--card-bg); border-radius: 24px; overflow: hidden; border: 1px solid var(--border); }
+    .map-box { width: 100%; height: 250px; position: relative; overflow: hidden; }
+    .map-img { width: 100%; height: 100%; object-fit: cover; opacity: 0.8; }
+    .map-pin {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      width: 16px; height: 16px; background: var(--primary); border: 3px solid white;
+      border-radius: 50%; animation: pulse 2s infinite; z-index: 2;
+    }
+    @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(255, 61, 50, 0.7); } 70% { box-shadow: 0 0 0 15px rgba(255, 61, 50, 0); } 100% { box-shadow: 0 0 0 0 rgba(255, 61, 50, 0); } }
+
+    .voice-btn {
+      width: 60px; height: 60px; border-radius: 50%; background: var(--primary); color: white;
+      border: none; font-size: 24px; cursor: pointer; margin: 20px auto; display: block;
+      box-shadow: 0 4px 15px rgba(255, 61, 50, 0.4);
+    }
+    .voice-btn.listening { background: var(--success); animation: microphonePulse 1.5s infinite; }
+    @keyframes microphonePulse { 0% { transform: scale(1); } 50% { transform: scale(1.2); } 100% { transform: scale(1); } }
+
+    aside.cart-sidebar {
+      position: fixed; top: 0; right: -400px; width: 380px; height: 100vh;
+      background: var(--card-bg); box-shadow: -10px 0 30px rgba(0,0,0,0.15);
+      transition: right 0.4s ease; z-index: 9999; display: flex; flex-direction: column;
+    }
+    aside.cart-sidebar.open { right: 0; }
+
+    .contact-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; max-width: 1000px; margin: 40px auto; }
+    .contact-info { background: var(--secondary); color: white; padding: 40px; border-radius: 24px; }
+    .map-container { border-radius: 24px; overflow: hidden; height: 400px; box-shadow: var(--shadow-lg); }
+
+    @media (max-width: 768px) {
+      .nav-links, .menu-toggle { display: none; }
+      .contact-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="container nav-inner">
+    <div class="logo" onclick="app.nav('home')">
+      <i class="fa-solid fa-burger"></i> FoodExpress
+    </div>
+    
+    <nav class="nav-links">
+      <a href="#home" onclick="app.nav('home')">All Menu</a>
+      <a href="#street" onclick="app.nav('street')">Street Food</a>
+      <a href="#tracking" onclick="app.nav('tracking')">Track Order</a>
+      <a href="#contact" onclick="app.nav('contact')">Contact</a>
+    </nav>
+
+    <div style="display:flex; gap: 20px; align-items: center;">
+      <i class="fa-solid fa-moon" id="themeBtn" style="cursor:pointer; font-size:20px;" onclick="app.toggleTheme()"></i>
+      <div style="position:relative; cursor:pointer;" onclick="app.toggleCart()">
+        <i class="fa-solid fa-bag-shopping" style="font-size:22px;"></i>
+        <span id="cartBadge" style="position:absolute; top:-10px; right:-10px; background:var(--primary); color:white; font-size:11px; width:20px; height:20px; border-radius:50%; display:none; align-items:center; justify-content:center;">0</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div id="app-view"></div>
+
+<aside class="cart-sidebar" id="cartSidebar">
+  <div style="padding: 24px; border-bottom: 1px solid var(--border); display:flex; justify-content:space-between; align-items:center;">
+    <h2 style="font-size:20px; font-weight:700;">My Cart</h2>
+    <button onclick="app.toggleCart()" style="background:none; border:none; font-size:28px; cursor:pointer;">&times;</button>
+  </div>
+  <div id="cartList" style="flex:1; overflow-y:auto; padding:20px;"></div>
+  <div style="padding:24px; border-top:1px solid var(--border);">
+    <div style="display:flex; justify-content:space-between; margin-bottom:20px; font-weight:800; font-size:20px;">
+      <span>Total</span>
+      <span id="cartTotal">₹0</span>
+    </div>
+    <button onclick="app.checkout()" style="width:100%; padding:16px; background:var(--primary); color:white; border:none; border-radius:12px; font-weight:700; font-size:18px; cursor:pointer;">
+      Proceed to Pay
+    </button>
+  </div>
+</aside>
+
+<script>
+  const DATA = [
+    { id: 1, name: "Vada Pav", cat: "Street Food", price: 35, rating: 4.9, veg: true, img: "https://images.unsplash.com/photo-1663152426183-7da3f3c000ca?w=600" },
+    { id: 2, name: "Pani Puri (6pcs)", cat: "Street Food", price: 50, rating: 4.8, veg: true, img: "https://images.unsplash.com/photo-1601050690597-df0568f70950?w=600" },
+    { id: 3, name: "Pav Bhaji", cat: "Street Food", price: 120, rating: 4.8, veg: true, img: "https://images.unsplash.com/photo-1606491956689-2ea866880c84?w=600" },
+    { id: 4, name: "Chicken Biryani", cat: "Main Course", price: 299, rating: 4.7, veg: false, img: "https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=600" },
+    { id: 5, name: "Paneer Butter Masala", cat: "Main Course", price: 249, rating: 4.8, veg: true, img: "https://images.unsplash.com/photo-1631452180519-c014fe946bc7?w=600" },
+    { id: 6, name: "Masala Dosa", cat: "South Indian", price: 140, rating: 4.6, veg: true, img: "https://images.unsplash.com/photo-1589301760014-d929f3979dbc?w=600" },
+    { id: 7, name: "Tandoori Momos", cat: "Street Food", price: 160, rating: 4.6, veg: false, img: "https://images.unsplash.com/photo-1626777552726-4a6531958b2f?w=600" },
+    { id: 8, name: "Oreo Shake", cat: "Drinks", price: 149, rating: 4.8, veg: true, img: "https://images.unsplash.com/photo-1572490122747-3968b75cc699?w=600" },
+  ];
+
+  const app = {
+    state: {
+      cart: JSON.parse(localStorage.getItem('fx_cart') || '{}'),
+      route: 'home',
+      search: '',
+      lastOrder: JSON.parse(localStorage.getItem('fx_last_order') || 'null')
+    },
+
+    recognition: null,
+    isListening: false,
+
+    init() {
+      this.applyTheme();
+      this.setupVoiceRecognition();
+      this.nav(location.hash.slice(1) || 'home');
+      this.updateCart();
+      window.addEventListener('hashchange', () => this.nav(location.hash.slice(1)));
+    },
+
+    nav(page) {
+      const valid = ['home', 'street', 'tracking', 'contact'];
+      this.state.route = valid.includes(page) ? page : 'home';
+      document.querySelectorAll('.nav-links a').forEach(a => a.classList.remove('active'));
+      document.querySelector(`a[href="#${this.state.route}"]`)?.classList.add('active');
+      document.getElementById('app-view').innerHTML = '';
+      this[`render${page.charAt(0).toUpperCase() + page.slice(1)}`]();
+    },
+
+    renderHome() {
+      document.getElementById('app-view').innerHTML = `
+        <div class="container">
+          <div class="hero">
+            <h1 style="font-size:42px; margin-bottom:12px;">Delivering Happiness</h1>
+            <p style="color:var(--text-sub); margin-bottom:30px; font-size:18px;">Fresh food in 30 mins • Patna</p>
+            <input type="text" placeholder="Search food..." oninput="app.state.search=this.value.toLowerCase(); app.renderItems()" style="width:90%; max-width:500px; padding:16px 20px; border-radius:50px; border:1px solid #ddd; font-size:16px; outline:none;">
+            <button id="voiceBtn" class="voice-btn" onclick="app.startVoiceCommand()" style="margin-top:20px;">
+              <i class="fa-solid fa-microphone"></i>
+            </button>
+            <p id="voiceStatus" style="font-size:14px; color:var(--text-sub);">Tap mic to speak</p>
+          </div>
+          <div id="itemsGrid" class="grid"></div>
+        </div>`;
+      this.renderItems();
+    },
+
+    renderStreet() {
+      document.getElementById('app-view').innerHTML = `
+        <div class="container">
+          <div style="text-align:center; padding:40px 20px;">
+            <h1>Street Food Special</h1>
+            <p style="color:var(--text-sub);">Authentic taste of India</p>
+          </div>
+          <div id="itemsGrid" class="grid"></div>
+        </div>`;
+      this.renderItems();
+    },
+
+    renderTracking() {
+      if (!this.state.lastOrder) {
+        document.getElementById('app-view').innerHTML = `
+          <div class="container" style="text-align:center; padding:100px 20px;">
+            <h2>No Active Orders</h2>
+            <button onclick="app.nav('home')" style="padding:14px 32px; background:var(--primary); color:white; border:none; border-radius:12px; margin-top:20px;">Order Now</button>
+          </div>`;
+        return;
+      }
+
+      document.getElementById('app-view').innerHTML = `
+        <div class="container" style="padding:40px 20px;">
+          <div class="tracking-wrapper">
+            <div class="map-box">
+              <img src="https://images.unsplash.com/photo-1524661135-423995f22d0b?w=800" class="map-img">
+              <div class="map-pin"></div>
+            </div>
+            <div style="padding:30px; text-align:center;">
+              <h2>Order #${this.state.lastOrder.id}</h2>
+              <p>Estimated delivery: 15 mins</p>
+              <div style="background:#ecfdf5; color:var(--success); display:inline-block; padding:8px 16px; border-radius:20px; margin:15px 0;">
+                Out for Delivery
+              </div>
+              <button class="voice-btn" onclick="app.startVoiceCommand()">
+                <i class="fa-solid fa-microphone"></i>
+              </button>
+              <p id="voiceStatus">Tap to speak</p>
+              <button onclick="app.clearOrder()" style="margin-top:30px; padding:12px 24px; background:var(--primary); color:white; border:none; border-radius:10px;">
+                Order Received
+              </button>
+            </div>
+          </div>
+        </div>`;
+    },
+
+    renderContact() {
+      document.getElementById('app-view').innerHTML = `
+        <div class="container contact-grid">
+          <div class="contact-info">
+            <h2>Get in Touch</h2>
+            <p>Contact: <strong>Fahad Khan</strong></p>
+            <p>Phone: <a href="tel:8470802032" style="color:white;">8470802032</a></p>
+            <p>Location: Boring Road, Patna</p>
+          </div>
+          <div class="map-container">
+            <iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3598.045!2d85.109!3d25.612!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x39f29910411a774f%3A0xc6e465057f927f88!2sBoring+Rd!5e0!3m2!1sen!2sin!4v1700994000000" allowfullscreen="" loading="lazy"></iframe>
+          </div>
+        </div>`;
+    },
+
+    renderItems() {
+      const container = document.getElementById('itemsGrid');
+      if (!container) return;
+      let items = this.state.route === 'street' ? DATA.filter(i => i.cat === 'Street Food') : DATA;
+      if (this.state.search) items = items.filter(i => i.name.toLowerCase().includes(this.state.search));
+      
+      container.innerHTML = items.map(item => `
+        <div class="card">
+          <img src="${item.img}" style="width:100%; height:180px; object-fit:cover;">
+          <div style="padding:16px;">
+            <h3 style="margin-bottom:8px;">${item.name}</h3>
+            <p style="color:var(--text-sub); font-size:14px;">${item.cat} • ${item.rating} ★</p>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:12px;">
+              <strong style="font-size:20px;">₹${item.price}</strong>
+              <button onclick="app.add(${item.id})" style="padding:10px 20px; background:var(--primary); color:white; border:none; border-radius:8px; font-weight:600;">ADD</button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    },
+
+    add(id) {
+      this.state.cart[id] = (this.state.cart[id] || 0) + 1;
+      localStorage.setItem('fx_cart', JSON.stringify(this.state.cart));
+      this.updateCart();
+      Swal.fire({ toast: true, icon: 'success', title: 'Added!', position: 'bottom-end', timer: 1500, showConfirmButton: false });
+    },
+
+    updateCart() {
+      const list = document.getElementById('cartList');
+      const totalEl = document.getElementById('cartTotal');
+      const badge = document.getElementById('cartBadge');
+      let total = 0, count = 0;
+
+      list.innerHTML = Object.entries(this.state.cart).map(([id, qty]) => {
+        const item = DATA.find(x => x.id == id);
+        if (!item) return '';
+        total += item.price * qty;
+        count += qty;
+        return `<div style="display:flex; gap:15px; padding:15px 0; border-bottom:1px solid #eee;">
+          <img src="${item.img}" style="width:60px; height:60px; border-radius:8px; object-fit:cover;">
+          <div style="flex:1;">
+            <div style="font-weight:600;">${item.name}</div>
+            <div style="font-size:14px; color:#666;">₹${item.price} × ${qty}</div>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <button onclick="app.changeQty(${id}, -1)" style="width:32px; height:32px; border:1px solid #ddd; border-radius:8px; background:white;">-</button>
+            <span style="width:30px; text-align:center;">${qty}</span>
+            <button onclick="app.changeQty(${id}, 1)" style="width:32px; height:32px; border:1px solid #ddd; border-radius:8px; background:white;">+</button>
+          </div>
+        </div>`;
+      }).join('') || '<p style="text-align:center; padding:40px; color:#999;">Cart is empty</p>';
+
+      badge.textContent = count;
+      badge.style.display = count > 0 ? 'flex' : 'none';
+      totalEl.textContent = '₹' + total;
+    },
+
+    changeQty(id, delta) {
+      this.state.cart[id] += delta;
+      if (this.state.cart[id] <= 0) delete this.state.cart[id];
+      localStorage.setItem('fx_cart', JSON.stringify(this.state.cart));
+      this.updateCart();
+    },
+
+    // REAL RAZORPAY PAYMENT
+    checkout() {
+      const total = document.getElementById('cartTotal').textContent.replace('₹', '');
+      if (parseInt(total) === 0) return Swal.fire('Empty Cart', 'Add items first!', 'warning');
+
+      const options = {
+        key: "rzp_test_1DP5mmOlF5G5ag", // 100% working test key
+        amount: parseInt(total) * 100,
+        currency: "INR",
+        name: "FoodExpress Patna",
+        description: "Delicious food delivery",
+        image: "https://i.imgur.com/3g7nmJC.png",
+        handler: (response) => {
+          this.paymentSuccess(response.razorpay_payment_id);
+        },
+        prefill: {
+          name: "Test User",
+          email: "test@example.com",
+          contact: "9999999999"
+        },
+        theme: { color: "#ff3d32" }
+      };
+
+      const rzp = new Razorpay(options);
+      rzp.open();
+      this.toggleCart();
+    },
+
+    paymentSuccess(paymentId) {
+      this.state.lastOrder = {
+        id: paymentId.slice(-6),
+        amount: document.getElementById('cartTotal').textContent,
+        time: new Date().toLocaleString()
+      };
+      localStorage.setItem('fx_last_order', JSON.stringify(this.state.lastOrder));
+      localStorage.setItem('fx_cart', '{}');
+      this.state.cart = {};
+      this.updateCart();
+
+      Swal.fire({
+        icon: 'success',
+        title: 'Payment Successful!',
+        text: 'Your food is being prepared!',
+        timer: 2000
+      }).then(() => {
+        this.nav('tracking');
+      });
+    },
+
+    clearOrder() {
+      localStorage.removeItem('fx_last_order');
+      this.state.lastOrder = null;
+      Swal.fire('Cleared!', 'Tracking removed', 'success');
+      this.nav('home');
+    },
+
+    toggleCart() {
+      document.getElementById('cartSidebar').classList.toggle('open');
+      if (document.getElementById('cartSidebar').classList.contains('open')) {
+        this.updateCart();
+      }
+    },
+
+    toggleTheme() {
+      const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+      document.documentElement.setAttribute('data-theme', isDark ? 'light' : 'dark');
+    },
+
+    applyTheme() {
+      if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
+    },
+
+    // Voice Commands (working)
+    setupVoiceRecognition() {
+      if (!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) return;
+      const SpeechRecognition = window.webkitSpeechRecognition || window.SpeechRecognition;
+      this.recognition = new SpeechRecognition();
+      this.recognition.lang = 'en-IN';
+
+      this.recognition.onresult = (e) => {
+        const command = e.results[0][0].transcript.toLowerCase();
+        document.getElementById('voiceStatus').textContent = `Heard: ${command}`;
+        if (command.includes('status') || command.includes('where')) {
+          this.speak("Your order is out for delivery and will arrive in 15 minutes.");
+        } else if (command.includes('clear') || command.includes('cancel')) {
+          this.clearOrder();
+        }
+      };
+
+      this.recognition.onend = () => {
+        document.getElementById('voiceBtn')?.classList.remove('listening');
+        document.getElementById('voiceStatus').textContent = "Tap mic to speak";
+      };
+    },
+
+    startVoiceCommand() {
+      if (this.recognition) {
+        this.recognition.start();
+        document.getElementById('voiceBtn').classList.add('listening');
+        document.getElementById('voiceStatus').textContent = "Listening...";
+      }
+    },
+
+    speak(text) {
+      if ('speechSynthesis' in window) {
+        const utter = new SpeechSynthesisUtterance(text);
+        window.speechSynthesis.speak(utter);
+      }
+    }
+  };
+
+  window.app = app;
+  window.addEventListener('load', () => app.init());
+</script>
+
+</body>
+</html>

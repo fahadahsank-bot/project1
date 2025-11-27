@@ -1,0 +1,723 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>FoodExpress — Live Order Tracker (Advanced)</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    :root{
+      --accent:#ff3d32;
+      --bg:#f7f6f5;
+      --card:#ffffff;
+      --muted:#6b6b6b;
+      --glass: rgba(255,255,255,0.7);
+      --radius:12px;
+      --shadow: 0 10px 30px rgba(0,0,0,0.08);
+      --success: #28a745;
+    }
+    [data-theme="dark"]{
+      --bg:#0f1115;
+      --card:#121317;
+      --muted:#aab0b6;
+    }
+
+    *{box-sizing:border-box}
+    body{
+      margin:0;font-family:Inter,system-ui,Roboto,'Helvetica Neue',Arial;
+      background:var(--bg);color:#111;padding:18px;
+    }
+    .wrap{max-width:1200px;margin:0 auto;display:flex;flex-direction:column;gap:14px;}
+
+    /* Header */
+    header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+    .brand{display:flex;align-items:center;gap:12px}
+    .brand img{width:72px;height:72px;object-fit:cover;border-radius:10px;box-shadow:var(--shadow)}
+    .brand h1{font-size:20px;margin:0;color:var(--accent)}
+    .controls{display:flex;gap:8px;align-items:center}
+
+    .control-btn{padding:8px 12px;border-radius:10px;border:1px solid rgba(0,0,0,0.06);background:var(--card);cursor:pointer}
+    .control-btn:hover{transform:translateY(-2px)}
+
+    /* top row: status + map + order summary */
+    .top{display:grid;grid-template-columns: 1fr 420px;gap:14px}
+    @media (max-width:1000px){ .top{grid-template-columns:1fr} }
+
+    /* status card */
+    .status-card{background:var(--card);padding:18px;border-radius:var(--radius);box-shadow:var(--shadow)}
+    .status-row{display:flex;align-items:center;justify-content:space-between}
+    .status-title{font-size:18px;font-weight:700}
+    .eta{font-size:14px;color:var(--muted)}
+    .timeline{margin-top:18px;position:relative;padding:10px 0}
+    .timeline .line{height:6px;background:#eee;border-radius:999px;position:relative;overflow:hidden}
+    .timeline .progress{height:6px;background:var(--accent);width:0%;transition:width 800ms ease}
+    .steps{display:flex;justify-content:space-between;margin-top:14px}
+    .step{display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--muted);font-size:13px}
+    .step .dot{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#eee}
+    .step.active .dot{background:var(--accent);color:#fff}
+    .step.small{font-size:12px}
+
+    /* map container */
+    .map-card{background:var(--card);padding:12px;border-radius:var(--radius);box-shadow:var(--shadow);height:420px;overflow:hidden}
+    #map{width:100%;height:100%}
+
+    /* order & delivery summary */
+    .order-card{background:var(--card);padding:14px;border-radius:var(--radius);box-shadow:var(--shadow);display:flex;flex-direction:column;gap:12px}
+    .items{max-height:220px;overflow:auto}
+    .item{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px dashed rgba(0,0,0,0.05)}
+    .row{display:flex;gap:8px;align-items:center}
+    .muted{color:var(--muted);font-size:13px}
+    .price{font-weight:800;color:var(--accent)}
+    .actions{display:flex;gap:8px}
+    .btn{padding:8px 12px;border-radius:10px;border:none;background:var(--accent);color:#fff;cursor:pointer}
+    .btn.alt{background:#eee;color:#111}
+
+    /* progress speed indicator */
+    .speed{display:flex;gap:12px;align-items:center}
+
+    /* bottom: detailed accordion & payment */
+    .bottom{display:grid;grid-template-columns:1fr 360px;gap:14px}
+    @media (max-width:1000px){ .bottom{grid-template-columns:1fr} }
+    .card{background:var(--card);padding:14px;border-radius:var(--radius);box-shadow:var(--shadow)}
+    .accordion{border-radius:10px;overflow:hidden}
+    .acc-head{display:flex;justify-content:space-between;cursor:pointer;padding:10px;background:linear-gradient(180deg, rgba(0,0,0,0.02), transparent)}
+    .acc-body{padding:10px;display:none}
+    .acc-body.open{display:block}
+
+    /* confetti */
+    .confetti{position:fixed;inset:0;pointer-events:none;z-index:9999;display:none}
+    .badge{display:inline-block;padding:6px 10px;border-radius:999px;background:#fff;border:1px solid rgba(0,0,0,0.05)}
+
+    /* mobile bottom nav */
+    .bottom-nav{display:none;position:fixed;left:0;right:0;bottom:0;padding:10px;background:var(--card);box-shadow:0 -10px 30px rgba(0,0,0,0.08);justify-content:space-around}
+    .bottom-nav button{background:transparent;border:none;cursor:pointer;font-weight:600}
+    @media (max-width:900px){ .bottom-nav{display:flex} }
+
+  </style>
+
+  <!-- Leaflet CSS (CDN) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-sA+e2wQJ3DkZy5O6u0GqD0cFq7TNv3p9v+VRcM0wt3s=" crossorigin=""/>
+</head>
+<body>
+
+<div class="wrap" id="app">
+
+  <!-- Header -->
+  <header>
+    <div class="brand">
+      <!-- Use uploaded restaurant image path (local) as requested -->
+      <img src="/mnt/data/Screenshot 2025-11-24 170632.png" alt="restaurant">
+      <div>
+        <h1>FoodExpress</h1>
+        <div class="muted">Downtown • ⭐ 4.4</div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="badge" id="orderTag">Order #<strong id="orderId">FDX1029</strong></div>
+      <button class="control-btn" id="themeToggle" title="Toggle dark">🌙</button>
+      <button class="control-btn" id="notifBtn" title="Enable notifications">🔔</button>
+      <button class="control-btn" onclick="reorder()">🔁 Reorder</button>
+    </div>
+  </header>
+
+  <!-- Top row -->
+  <div class="top">
+
+    <!-- left: status -->
+    <div class="status-card">
+      <div class="status-row">
+        <div>
+          <div class="status-title">Order is On the Way</div>
+          <div class="muted" id="statusText">Rider is picking up your order</div>
+        </div>
+        <div style="text-align:right">
+          <div class="eta" id="etaText">ETA: <strong id="etaMin">25</strong> min</div>
+          <div class="muted" id="distanceText">Distance: -- km</div>
+        </div>
+      </div>
+
+      <!-- timeline -->
+      <div class="timeline" aria-hidden="false">
+        <div class="line"></div>
+        <div class="progress" id="timelineProgress"></div>
+        <div class="steps">
+          <div class="step" id="s1"><div class="dot">1</div><div>Accepted</div></div>
+          <div class="step" id="s2"><div class="dot">2</div><div>Preparing</div></div>
+          <div class="step" id="s3"><div class="dot">3</div><div>On the Way</div></div>
+          <div class="step" id="s4"><div class="dot">4</div><div>Delivered</div></div>
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px">
+        <div class="speed">
+          <div class="muted">Delivery Speed:</div>
+          <div id="speedIndicator" class="badge">Normal</div>
+        </div>
+        <div>
+          <button class="btn" id="cancelBtn">Cancel Order</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- right: map -->
+    <div class="map-card" id="mapCard">
+      <div id="map"></div>
+    </div>
+  </div>
+
+  <!-- order summary -->
+  <div class="order-card">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div><strong>Order Summary</strong><div class="muted">Placed: <span id="placedTime"></span></div></div>
+      <div class="muted">Status: <strong id="shortStatus">Preparing</strong></div>
+    </div>
+
+    <div class="items" id="orderItems" style="margin-top:12px">
+      <!-- items injected by JS -->
+    </div>
+
+    <div style="display:flex;justify-content:space-between;margin-top:12px">
+      <div class="muted">Subtotal</div><div class="muted">₹ <span id="subtotal">0</span></div>
+    </div>
+    <div style="display:flex;justify-content:space-between">
+      <div class="muted">GST (5%)</div><div class="muted">₹ <span id="tax">0</span></div>
+    </div>
+    <div style="display:flex;justify-content:space-between">
+      <div class="muted">Delivery Fee</div><div class="muted">₹ <span id="delFee">40</span></div>
+    </div>
+    <div style="display:flex;justify-content:space-between;margin-top:8px">
+      <div><strong>Total</strong></div><div class="price">₹ <span id="grandTotal">0</span></div>
+    </div>
+
+    <div style="display:flex;gap:8px;margin-top:12px">
+      <button class="btn" onclick="openChat()">Chat with Rider</button>
+      <button class="btn alt" onclick="openPayment()">View Payment</button>
+    </div>
+  </div>
+
+  <!-- bottom: accordion + delivery partner -->
+  <div class="bottom">
+    <div class="card">
+      <div class="accordion">
+        <div class="acc-head" onclick="toggleAcc('orderDetails')">
+          <div><strong>Order Details</strong></div>
+          <div class="muted">Tap to expand</div>
+        </div>
+        <div class="acc-body" id="orderDetails">
+          <div class="muted">Full order details, special instructions, packaging and timestamps will appear here.</div>
+          <ul id="detailList" style="margin-top:8px"></ul>
+        </div>
+      </div>
+
+      <div style="height:12px"></div>
+
+      <div class="accordion">
+        <div class="acc-head" onclick="toggleAcc('paymentDetails')">
+          <div><strong>Payment</strong></div>
+          <div class="muted">Tap to expand</div>
+        </div>
+        <div class="acc-body" id="paymentDetails">
+          <div class="muted">Payment method: <strong id="payMethod">Paid Online</strong></div>
+          <div style="margin-top:8px">
+            <div class="muted">Payment status: <strong id="payStatus">Success</strong></div>
+            <div style="margin-top:8px">
+              <button class="btn alt" onclick="downloadReceipt()">Download Receipt</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <strong>Delivery Partner</strong>
+          <div class="muted">On the move</div>
+        </div>
+        <div style="text-align:right">
+          <div class="muted">Rating</div>
+          <div id="riderRating">4.7 ★</div>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:12px;align-items:center;margin-top:12px">
+        <img id="riderImg" src="https://images.unsplash.com/photo-1544005313-94ddf0286df2?q=80&w=800&auto=format&fit=crop" style="width:84px;height:84px;border-radius:12px;object-fit:cover">
+        <div>
+          <div><strong id="riderName">Rahul</strong></div>
+          <div class="muted" id="riderPhone">+91 98765 12345</div>
+          <div style="margin-top:8px">
+            <button class="btn alt" onclick="callRider()">Call</button>
+            <button class="btn" onclick="messageRider()">Message</button>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:16px">
+        <div class="muted">Rider location: <span id="riderCoords">--</span></div>
+        <div class="muted">Distance to you: <span id="riderDistance">--</span></div>
+      </div>
+
+      <div style="margin-top:14px">
+        <button class="btn" onclick="confirmReceived()">I've received my order</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- confetti container -->
+<canvas class="confetti" id="confettiCanvas"></canvas>
+
+<!-- bottom nav (mobile) -->
+<div class="bottom-nav">
+  <button onclick="nav('home')">Home</button>
+  <button onclick="nav('orders')">Orders</button>
+  <button onclick="nav('account')">Account</button>
+  <button onclick="openChat()">Chat</button>
+</div>
+
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+  integrity="sha256-GZCkQvY2k8sQdQp4cfk2Z4Z3jtg0lKq8s5Cq0hZr3nM="
+  crossorigin=""></script>
+
+<script>
+/* ============================
+   Advanced Order Page Script
+   Features implemented:
+   1) Live simulated delivery map (Leaflet)
+   2) ETA countdown timer & distance (Haversine)
+   3) Voice updates (SpeechSynthesis)
+   4) Rider animation (marker moves along route)
+   5) Packaging/extra status step
+   6) Smart Reorder (localStorage)
+   7) Push notifications
+   8) Auto dark mode detection
+   9) Rating saved, reorder, receipt download stub
+   10) Confetti on delivery
+   11) Expandable accordions, mobile nav
+   12) Payment & status simulation
+   ============================ */
+
+const ORDER = {
+  id: 'FDX1029',
+  placedAt: new Date().toLocaleString(),
+  items: [
+    { id: 1, name: 'Classic Cheeseburger', qty: 2, price: 179, img: 'https://images.unsplash.com/photo-1550547660-d9450f859349?q=80&w=800&auto=format&fit=crop' },
+    { id: 6, name: 'French Fries', qty: 1, price: 99, img: 'https://images.unsplash.com/photo-1541592106381-b31e9677c0e5?q=80&w=800&auto=format&fit=crop' },
+    { id: 7, name: 'Cold Coffee', qty: 1, price: 89, img: 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?q=80&w=800&auto=format&fit=crop' }
+  ],
+  deliveryFee: 40,
+  taxRate: 0.05,
+  statusIndex: 1 // 1:Accepted,2:Preparing,3:Packaging,4:OnTheWay,5:Delivered
+};
+
+/* DOM refs */
+const orderIdEl = document.getElementById('orderId');
+const placedTimeEl = document.getElementById('placedTime');
+const orderItemsEl = document.getElementById('orderItems');
+const subtotalEl = document.getElementById('subtotal');
+const taxEl = document.getElementById('tax');
+const delFeeEl = document.getElementById('delFee');
+const grandTotalEl = document.getElementById('grandTotal');
+const statusText = document.getElementById('statusText');
+const etaMinEl = document.getElementById('etaMin');
+const distanceText = document.getElementById('distanceText');
+const timelineProgress = document.getElementById('timelineProgress');
+const shortStatus = document.getElementById('shortStatus');
+const riderCoordsEl = document.getElementById('riderCoords');
+const riderDistanceEl = document.getElementById('riderDistance');
+const miniOrderTag = document.getElementById('orderTag');
+
+orderIdEl.innerText = ORDER.id;
+placedTimeEl.innerText = ORDER.placedAt;
+
+/* calculate totals */
+function calcTotals(){
+  const sub = ORDER.items.reduce((s,i)=>s + i.qty * i.price,0);
+  const tax = Math.round(sub * ORDER.taxRate);
+  const total = sub + tax + ORDER.deliveryFee;
+  subtotalEl.innerText = sub;
+  taxEl.innerText = tax;
+  grandTotalEl.innerText = total;
+  delFeeEl.innerText = ORDER.deliveryFee;
+}
+calcTotals();
+
+/* render items */
+function renderItems(){
+  orderItemsEl.innerHTML = ORDER.items.map(it=>`
+    <div class="item">
+      <div class="row">
+        <img src="${it.img}" style="width:64px;height:48px;object-fit:cover;border-radius:6px">
+        <div>
+          <div style="font-weight:700">${it.name}</div>
+          <div class="muted">Qty: ${it.qty}</div>
+        </div>
+      </div>
+      <div style="text-align:right">
+        <div style="font-weight:700">₹ ${it.qty * it.price}</div>
+        <div class="muted">Item: ₹ ${it.price}</div>
+      </div>
+    </div>
+  `).join('');
+  const detailList = document.getElementById('detailList');
+  detailList.innerHTML = ORDER.items.map(it=>`<li>${it.qty} × ${it.name} — ₹ ${it.qty*it.price}</li>`).join('');
+}
+renderItems();
+
+/* timeline update */
+const steps = [
+  {key:'Accepted', text:'Order accepted at restaurant'},
+  {key:'Preparing', text:'Chef is preparing your food'},
+  {key:'Packaging', text:'We are packing your items securely'},
+  {key:'On the way', text:'Delivery partner is on the move'},
+  {key:'Delivered', text:'Order delivered — enjoy your meal!'}
+];
+
+function setStatus(index){
+  // index: 1..5
+  ORDER.statusIndex = index;
+  // update UI dots
+  for(let i=1;i<=4;i++){
+    document.getElementById('s'+i).classList.toggle('active', i <= Math.min(4,index));
+  }
+  // progress width calculation (0-100)
+  let progress = 0;
+  if(index<=1) progress = 0;
+  else if(index===2) progress = 30;
+  else if(index===3) progress = 55;
+  else if(index===4) progress = 85;
+  else progress = 100;
+  timelineProgress.style.width = progress + '%';
+  shortStatus.innerText = steps[Math.min(index-1,steps.length-1)].key;
+  statusText.innerText = steps[Math.min(index-1,steps.length-1)].text;
+  speakStatus(steps[Math.min(index-1,steps.length-1)].text);
+  if(index===5) onDelivered();
+}
+
+/* voice (speech) */
+function speakStatus(msg){
+  if(!('speechSynthesis' in window)) return;
+  const utter = new SpeechSynthesisUtterance(msg);
+  utter.lang = 'en-US';
+  speechSynthesis.cancel();
+  speechSynthesis.speak(utter);
+}
+
+/* notifications */
+const notifBtn = document.getElementById('notifBtn');
+notifBtn.addEventListener('click', requestNotificationPermission);
+
+function requestNotificationPermission(){
+  if(!('Notification' in window)) { alert('Notifications not supported'); return; }
+  Notification.requestPermission().then(p=>{
+    if(p==='granted') alert('Notifications enabled'); else alert('Notifications denied');
+  });
+}
+
+function showNotification(title, body){
+  if(!('Notification' in window)) return;
+  if(Notification.permission === 'granted'){
+    const n = new Notification(title, { body, icon: 'https://images.unsplash.com/photo-1543353071-873f17a7a088?q=80&w=400&auto=format&fit=crop' });
+    setTimeout(()=>n.close(), 6000);
+  }
+}
+
+/* ============================
+   Map + Rider simulation (Leaflet)
+   - Simulates rider moving along a polyline
+   - Calculates distance to destination
+   - Updates ETA based on speed
+   ============================ */
+
+let map, riderMarker, destMarker, routeLine;
+const start = { lat: 28.7041, lng: 77.1025 }; // example: rider starts in Delhi (simulated)
+const dest = { lat: 28.7070, lng: 77.1150 };  // destination (customer) — slightly away
+let routeCoords = []; // will be generated between start and dest
+let riderIndex = 0;
+let riderSpeed = 40; // in km/h simulated default
+let ETA_seconds = 25 * 60; // starting estimate 25 minutes
+
+function initMap(){
+  try {
+    map = L.map('map', { zoomControl: false }).setView([ (start.lat+dest.lat)/2, (start.lng+dest.lng)/2 ], 14);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:19 }).addTo(map);
+
+    // create route: generate intermediate points
+    const steps = 120;
+    for(let i=0;i<=steps;i++){
+      const t = i/steps;
+      routeCoords.push([ start.lat + (dest.lat - start.lat) * t, start.lng + (dest.lng - start.lng) * t ]);
+    }
+
+    routeLine = L.polyline(routeCoords, { color:'#e23744', weight:4 }).addTo(map);
+    riderMarker = L.marker(routeCoords[0], { title:'Rider', icon: L.icon({ iconUrl:'https://images.unsplash.com/photo-1541647376586-859d1e8f4f9e?q=80&w=200&auto=format&fit=crop', iconSize:[48,48], className:'rider-icon' }) }).addTo(map);
+    destMarker = L.marker([dest.lat, dest.lng], { title:'You' }).addTo(map);
+
+    map.fitBounds(L.latLngBounds(routeCoords), { padding:[40,40] });
+
+    // update initial info
+    updateRiderInfo();
+    startRiderSimulation();
+  } catch(e){
+    console.warn('Map init failed', e);
+    document.getElementById('mapCard').innerHTML = '<div style="padding:24px">Map failed to load. Please check connection.</div>';
+  }
+}
+initMap();
+
+/* haversine distance (km) */
+function haversine(a,b){
+  const R = 6371;
+  const toRad = x => x * Math.PI / 180;
+  const dLat = toRad(b.lat - a.lat);
+  const dLon = toRad(b.lng - a.lng);
+  const lat1 = toRad(a.lat);
+  const lat2 = toRad(b.lat);
+  const aa = Math.sin(dLat/2)**2 + Math.sin(dLon/2)**2 * Math.cos(lat1) * Math.cos(lat2);
+  const c = 2 * Math.atan2(Math.sqrt(aa), Math.sqrt(1-aa));
+  return R * c;
+}
+
+/* simulate movement along route */
+let riderTimer;
+function startRiderSimulation(){
+  // speed randomized between 25 - 45 km/h
+  riderSpeed = 25 + Math.random() * 20;
+  // compute seconds per step based on distance/ speed
+  const totalDist = haversine(start, dest); // km
+  // total seconds for route at riderSpeed
+  const totalSeconds = (totalDist / riderSpeed) * 3600;
+  ETA_seconds = Math.max(Math.round(totalSeconds), 60*8); // not too low
+  updateETAUI();
+
+  // voice & notif
+  speakStatus('Delivery partner is on the way');
+  showNotification('Delivery Update', 'Your rider is on the way');
+
+  clearInterval(riderTimer);
+  riderTimer = setInterval(()=>{
+    // move index proportionally
+    if(riderIndex < routeCoords.length - 1){
+      riderIndex = Math.min(routeCoords.length - 1, riderIndex + 1);
+      const pos = routeCoords[riderIndex];
+      riderMarker.setLatLng(pos);
+      // update info
+      updateRiderInfo();
+      // decrease ETA
+      ETA_seconds = Math.max(0, ETA_seconds - Math.round(totalSeconds / routeCoords.length));
+      updateETAUI();
+
+      // occasionally change speed & status text / speed indicator
+      if(Math.random()<0.04){
+        riderSpeed = 20 + Math.random() * 40;
+        document.getElementById('speedIndicator').innerText = riderSpeed > 40 ? 'Fast' : riderSpeed > 30 ? 'Normal' : 'Slow';
+      }
+
+      // status transitions
+      if(riderIndex > routeCoords.length * 0.05 && ORDER.statusIndex < 3){ setStatus(3); showNotification('Order Packaging', 'Your order is being packaged'); }
+      if(riderIndex > routeCoords.length * 0.3 && ORDER.statusIndex < 4){ setStatus(4); showNotification('Rider Picked up', 'Rider has picked up your order'); }
+      // if near destination
+      const currentPos = { lat: pos[0], lng: pos[1] };
+      const distToDest = haversine(currentPos, dest);
+      document.getElementById('riderDistance').innerText = distToDest.toFixed(2) + ' km';
+      if(distToDest < 0.08 && ORDER.statusIndex < 5){
+        setStatus(5); // delivered
+      }
+    } else {
+      clearInterval(riderTimer);
+    }
+  }, 900); // step interval
+}
+
+/* update rider info UI */
+function updateRiderInfo(){
+  const latlng = riderMarker.getLatLng();
+  riderCoordsEl.innerText = latlng.lat.toFixed(4) + ',' + latlng.lng.toFixed(4);
+  // distance to user
+  const dist = haversine({lat:latlng.lat, lng:latlng.lng}, dest);
+  distanceText.innerText = 'Distance: ' + dist.toFixed(2) + ' km';
+}
+
+/* update ETA UI */
+function updateETAUI(){
+  const min = Math.max(0, Math.ceil(ETA_seconds / 60));
+  etaMinEl.innerText = min;
+}
+
+/* on delivered */
+function onDelivered(){
+  statusText.innerText = 'Rider has delivered your order. Enjoy!';
+  showConfetti();
+  showNotification('Delivered', 'Your order has been delivered. Enjoy your meal!');
+  // final voice
+  speakStatus('Your order has been delivered. Enjoy your meal!');
+}
+
+/* confetti on delivery */
+function showConfetti(){
+  const canvas = document.getElementById('confettiCanvas');
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  canvas.style.display = 'block';
+  const ctx = canvas.getContext('2d');
+  const pieces = [];
+  for(let i=0;i<160;i++){
+    pieces.push({
+      x: Math.random()*canvas.width,
+      y: Math.random()*canvas.height - canvas.height,
+      vx: (Math.random()-0.5)*6,
+      vy: Math.random()*6 + 2,
+      size: Math.random()*8 + 4,
+      color: `hsl(${Math.random()*360},80%,60%)`
+    });
+  }
+  let t=0;
+  const anim = setInterval(()=>{
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    pieces.forEach(p=>{
+      p.x += p.vx;
+      p.y += p.vy;
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x, p.y, p.size, p.size * 0.6);
+    });
+    t++;
+    if(t>160){ clearInterval(anim); canvas.style.display='none'; }
+  }, 30);
+}
+
+/* ============================
+   Payment / receipt / reorder
+   ============================ */
+
+function openPayment(){
+  alert('Payment: Paid online (Demo). Transaction ID: TXN' + Math.floor(Math.random()*900000+100000));
+}
+
+function downloadReceipt(){
+  const text = `Receipt - Order ${ORDER.id}\nDate: ${ORDER.placedAt}\nTotal: ₹${grandTotalEl.innerText}\n\nThank you!`;
+  const blob = new Blob([text], { type: 'text/plain' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `receipt_${ORDER.id}.txt`; a.click();
+  URL.revokeObjectURL(url);
+}
+
+/* Smart reorder -> save to localStorage */
+function reorder(){
+  // save order to localStorage
+  localStorage.setItem('last_order', JSON.stringify(ORDER));
+  alert('Order saved for quick reorder. You can reorder from home.');
+}
+
+/* quick reorder action (called by header) */
+function reorderQuick(){
+  const last = localStorage.getItem('last_order');
+  if(!last){ alert('No previous order found'); return; }
+  const o = JSON.parse(last);
+  // here we would call API to create new order; in demo simulate
+  alert('Re-ordering ' + o.items.length + ' items. (Demo)');
+}
+
+/* call/message rider stubs */
+function callRider(){ alert('Calling rider: ' + document.getElementById('riderPhone').innerText); }
+function messageRider(){ alert('Opening chat with rider (demo)'); }
+function openChat(){ alert('Opening support chat (demo)'); }
+
+/* confirm received */
+function confirmReceived(){
+  if(confirm('Confirm you have received the order?')){
+    setStatus(5);
+  }
+}
+
+/* cancel order */
+document.getElementById('cancelBtn').addEventListener('click', ()=>{
+  if(confirm('Are you sure you want to cancel the order?')){
+    // simulate cancel
+    setStatus(0);
+    statusText.innerText = 'Order cancelled';
+    showNotification('Order Cancelled', `Order ${ORDER.id} cancelled.`);
+    speakStatus('Your order has been cancelled');
+  }
+});
+
+/* accordion toggles */
+function toggleAcc(id){
+  const el = document.getElementById(id);
+  el.classList.toggle('open');
+}
+
+/* simulate a timeline progression for demo: update statuses */
+let demoStep = 1;
+setStatus(1); // initially accepted
+setTimeout(()=> setStatus(2), 4000);   // preparing
+setTimeout(()=> setStatus(3), 9000);   // packaging
+setTimeout(()=> setStatus(4), 15000);  // on the way
+// rider simulation continues and will set delivered
+
+/* push notifications on page load if permission */
+if(Notification.permission === 'granted'){ showNotification('Tracking started', 'We will keep you updated about your order'); }
+
+/* auto dark mode detection & toggle */
+const themeToggle = document.getElementById('themeToggle');
+if(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches){
+  document.documentElement.setAttribute('data-theme','dark');
+  themeToggle.innerText = '☀️';
+}
+themeToggle.addEventListener('click', ()=>{
+  if(document.documentElement.getAttribute('data-theme') === 'dark'){
+    document.documentElement.removeAttribute('data-theme');
+    themeToggle.innerText = '🌙';
+    localStorage.setItem('fe_theme', 'light');
+  } else {
+    document.documentElement.setAttribute('data-theme', 'dark');
+    themeToggle.innerText = '☀️';
+    localStorage.setItem('fe_theme', 'dark');
+  }
+});
+
+/* message/notify when user leaves (visibility) */
+document.addEventListener('visibilitychange', ()=>{
+  if(document.hidden){
+    console.log('User left page - background updates may occur');
+  } else {
+    console.log('User returned');
+  }
+});
+
+/* finish: bind some UI */
+document.getElementById('placedTime').innerText = ORDER.placedAt;
+document.getElementById('riderName').innerText = 'Rahul Kumar';
+document.getElementById('riderPhone').innerText = '+91 98765 12345';
+
+/* Nav bottom stub */
+function nav(tab){ alert('Navigate to ' + tab); }
+
+/* download image: not needed but allow using local file path as provided */
+function useLocalImage(){
+  const img = document.querySelector('.brand img');
+  // already set to local path by HTML
+}
+
+/* initial notifications & map start */
+showNotification('Order Started', 'Tracking for order ' + ORDER.id + ' has started.');
+speakStatus('Welcome! We will keep you updated about your delivery.');
+
+// start leaflet map already invoked above in initMap()
+
+/* allow reorder from header button */
+function reorder(){ reorderQuick(); }
+
+/* small helper to call reorder quick */
+window.reorder = reorder;
+
+/* ensure map is resized after some initial changes */
+setTimeout(()=> { if(window.L && map) map.invalidateSize(); }, 1200);
+
+</script>
+</body>
+</html>

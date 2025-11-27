@@ -1,0 +1,642 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>FoodExpress — Advanced Zomato-style Menu</title>
+<style>
+  :root{
+    --accent: #ff3d32;
+    --muted: #737373;
+    --bg: #fafafa;
+    --card:#fff;
+    --glass: rgba(255,255,255,0.65);
+    --radius:14px;
+    --shadow: 0 10px 30px rgba(18,18,18,0.06);
+    --max-width:1200px;
+  }
+  [data-theme="dark"]{
+    --bg: #0f1115;
+    --card: #121317;
+    --glass: rgba(255,255,255,0.03);
+    --muted: #9aa0a6;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,'Helvetica Neue',Arial;
+    background:var(--bg);color:var(--text,#111);
+    -webkit-font-smoothing:antialiased;padding:20px;display:flex;justify-content:center;
+  }
+  .app{width:100%;max-width:var(--max-width);display:flex;flex-direction:column;gap:16px}
+
+  /* header / banner */
+  .header{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    background:transparent;padding:8px 12px;border-radius:12px;
+  }
+  .brand{
+    display:flex;gap:12px;align-items:center;
+  }
+  .brand img{
+    width:72px;height:72px;object-fit:cover;border-radius:10px;box-shadow:var(--shadow);
+  }
+  .brand h1{font-size:20px;margin:0}
+  .controls{display:flex;gap:10px;align-items:center}
+  .toggle{
+    cursor:pointer;padding:8px;border-radius:10px;border:1px solid #eaeaea;background:var(--card);
+  }
+
+  /* top category slider */
+  .cat-slider{
+    display:flex;align-items:center;gap:12px;overflow:auto;padding:10px;border-radius:12px;background:linear-gradient(90deg, rgba(255,255,255,0.02), transparent);
+    box-shadow:0 6px 16px rgba(0,0,0,0.04);
+  }
+  .cat-btn{
+    white-space:nowrap;padding:8px 14px;border-radius:999px;border:none;background:transparent;cursor:pointer;font-weight:600;color:var(--muted);
+    transition:all .18s;opacity:.9;
+  }
+  .cat-btn.active{background:var(--card);box-shadow:var(--shadow);color:var(--accent);transform:translateY(-3px)}
+
+  .layout{display:grid;grid-template-columns: 300px 1fr;gap:18px}
+  @media (max-width:1000px){.layout{grid-template-columns: 1fr} .left-col{order:2}}
+
+  /* left column (filters + cart preview mini) */
+  .left{
+    position:relative;
+    background:var(--card);padding:16px;border-radius:12px;box-shadow:var(--shadow);height:72vh;overflow:auto;
+  }
+  .left h3{margin:6px 0 12px}
+  .mini-cart{
+    margin-top:12px;padding:12px;border-radius:10px;background:linear-gradient(180deg,var(--glass),transparent);border:1px solid rgba(0,0,0,0.03)
+  }
+  /* right column (menu scroll) */
+  .right{
+    background:transparent;
+  }
+  .menu-scroll{
+    background:var(--card);padding:18px;border-radius:12px;box-shadow:var(--shadow);height:72vh;overflow:auto;
+  }
+
+  /* category block */
+  .category-block{margin-bottom:26px;transition:all .18s}
+  .category-title{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+  .category-title h3{margin:0}
+  .dish{
+    display:grid;grid-template-columns: 1fr 160px;gap:12px;padding:12px;border-radius:12px;border:1px solid rgba(0,0,0,0.04);align-items:center;margin-bottom:14px;background:linear-gradient(180deg,var(--card),var(--card));
+    transition:transform .18s,box-shadow .18s,opacity .18s;
+  }
+  .dish:hover{transform:translateY(-6px);box-shadow:0 18px 40px rgba(0,0,0,0.08)}
+  .dish .meta{color:var(--muted);font-size:13px;margin-top:8px}
+  .dish .right{display:flex;flex-direction:column;align-items:end;gap:8px}
+  .dish img{width:160px;height:110px;object-fit:cover;border-radius:10px;transition:transform .25s}
+  .dish:hover img{transform:scale(1.04)}
+  .price{font-weight:800;color:var(--accent);font-size:16px}
+
+  /* action area */
+  .actions{display:flex;gap:8px;align-items:center}
+  .add-btn, .fav-btn{padding:8px 12px;border-radius:10px;border:none;cursor:pointer}
+  .add-btn{background:var(--accent);color:#fff}
+  .qty-controls{display:flex;gap:8px;align-items:center}
+  .qty-controls button{width:34px;height:34px;border-radius:8px;border:1px solid rgba(0,0,0,0.06);background:transparent;cursor:pointer}
+
+  /* slide-in cart */
+  .cart-sidebar{
+    position:fixed;right:-420px;top:0;height:100%;width:420px;background:var(--card);box-shadow:-20px 0 40px rgba(0,0,0,0.2);transition:right .34s;z-index:200;padding:18px;
+    display:flex;flex-direction:column;gap:12px;
+  }
+  .cart-sidebar.open{right:0}
+  .cart-header{display:flex;justify-content:space-between;align-items:center}
+  .cart-items{flex:1;overflow:auto;padding-right:6px}
+  .cart-line{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px dashed rgba(0,0,0,0.05)}
+  .checkout{padding:12px;border-radius:10px;background:linear-gradient(90deg,var(--accent),#e03a2b);color:#fff;border:none;font-weight:700;cursor:pointer}
+
+  /* modal: customization & dish details */
+  .modal-wrap{position:fixed;inset:0;background:rgba(0,0,0,0.45);display:none;align-items:center;justify-content:center;z-index:300}
+  .modal-wrap.open{display:flex}
+  .modal{width:min(720px,96%);background:var(--card);padding:18px;border-radius:12px;box-shadow:var(--shadow);display:grid;grid-template-columns: 1fr 320px;gap:12px}
+  .modal img{width:100%;height:260px;object-fit:cover;border-radius:10px}
+  .options{display:flex;flex-direction:column;gap:10px}
+  .option {display:flex;justify-content:space-between;align-items:center;padding:8px;border-radius:8px;border:1px solid rgba(0,0,0,0.04);cursor:pointer}
+  .option input{margin-right:8px}
+  .size-list{display:flex;gap:8px}
+  .size-btn{padding:8px 12px;border-radius:8px;border:1px solid rgba(0,0,0,0.06);cursor:pointer}
+  .size-btn.active{background:var(--accent);color:#fff}
+
+  /* shimmer skeleton */
+  .skeleton {animation: shimmer 1.2s linear infinite;background:linear-gradient(90deg,#f0f0f0 8%, #e7e7e7 18%, #f0f0f0 33%);background-size:400% 100%}
+  @keyframes shimmer{0%{background-position:-400% 0}100%{background-position:400% 0}}
+
+  /* search suggestions */
+  .search-wrap{position:relative}
+  .suggestions{position:absolute;left:0;right:0;top:44px;background:var(--card);border-radius:8px;box-shadow:var(--shadow);overflow:hidden;z-index:50}
+  .suggest-item{padding:8px 12px;cursor:pointer;border-bottom:1px solid rgba(0,0,0,0.03)}
+  .suggest-item:hover{background:rgba(0,0,0,0.02)}
+
+  /* rating */
+  .stars{display:inline-flex;gap:6px;align-items:center}
+  .star{cursor:pointer;font-size:18px;color:gold;opacity:.85;transition:transform .14s}
+  .star:hover{transform:scale(1.12)}
+  .star.inactive{color:rgba(255,215,0,0.28)}
+
+  /* floating cart (mobile) */
+  .floating-cart{
+    position:fixed;bottom:20px;left:20px;background:var(--accent);color:white;padding:12px 14px;border-radius:999px;z-index:150;box-shadow:0 10px 30px rgba(0,0,0,0.2);cursor:pointer;
+  }
+
+  /* tiny helpers */
+  .muted{color:var(--muted);font-size:13px}
+  .row{display:flex;align-items:center;gap:8px}
+
+  @media (max-width:960px){
+    .modal{grid-template-columns:1fr}
+    .cart-sidebar{width:100%;right:-100%}
+  }
+</style>
+</head>
+<body>
+
+<div class="app" id="app">
+  <div class="header">
+    <div class="brand">
+      <!-- YOUR UPLOADED RESTAURANT IMAGE (local path provided earlier) -->
+      <img src="/mnt/data/Screenshot 2025-11-24 170632.png" alt="restaurant banner">
+      <div>
+        <h1>FoodExpress — Downtown</h1>
+        <div class="muted">⭐ 4.4 • 40–50 mins • ₹250 for two</div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="search-wrap">
+        <input id="searchInput" class="toggle" placeholder="Search dishes, e.g. burger, pizza" oninput="onSearch(this.value)" />
+        <div id="suggestions" class="suggestions" style="display:none"></div>
+      </div>
+
+      <button class="toggle" id="darkToggle" title="Toggle dark mode">🌙</button>
+      <button class="toggle" onclick="openCart()">🛒 Cart (<span id="miniCount">0</span>)</button>
+    </div>
+  </div>
+
+  <!-- category slider -->
+  <div class="cat-slider" id="catSlider"></div>
+
+  <!-- layout -->
+  <div class="layout">
+    <aside class="left-col left" id="leftCol">
+      <h3>Filters</h3>
+      <div><label><input type="checkbox" id="vegOnly" onchange="renderMenu()" /> Show veg only</label></div>
+      <div style="margin-top:12px">
+        <label>Sort:
+          <select id="sortSel" onchange="renderMenu()">
+            <option value="popular">Recommended</option>
+            <option value="price_asc">Price: Low → High</option>
+            <option value="price_desc">Price: High → Low</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="mini-cart" id="miniCart">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div style="font-weight:700">Cart summary</div>
+          <button onclick="openCart()" class="add-btn" style="padding:6px 10px">Open</button>
+        </div>
+        <div id="miniItems" style="margin-top:8px" class="muted">No items yet</div>
+      </div>
+    </aside>
+
+    <main class="right">
+      <div id="menuWrap" class="menu-scroll">
+        <!-- shimmer loader initially -->
+        <div id="skeletons">
+          <div style="display:grid;gap:12px">
+            <div class="skeleton" style="height:20px;width:160px;border-radius:8px"></div>
+            <div class="skeleton" style="height:110px;width:100%;border-radius:12px"></div>
+            <div class="skeleton" style="height:110px;width:100%;border-radius:12px"></div>
+            <div class="skeleton" style="height:110px;width:100%;border-radius:12px"></div>
+          </div>
+        </div>
+
+        <div id="menuContent" style="display:none"></div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- CART SIDEBAR -->
+<div id="cartSidebar" class="cart-sidebar" aria-hidden="true">
+  <div class="cart-header">
+    <div style="font-weight:800">Your Order</div>
+    <button onclick="closeCart()" style="border:none;background:transparent;cursor:pointer;font-size:18px">✕</button>
+  </div>
+  <div id="cartItems" class="cart-items"></div>
+  <div style="border-top:1px solid rgba(0,0,0,0.04);padding-top:8px">
+    <div style="display:flex;justify-content:space-between"><div class="muted">Subtotal</div><div>₹ <span id="subTotal">0</span></div></div>
+    <div style="display:flex;justify-content:space-between"><div class="muted">Delivery</div><div>₹ <span id="deliveryFee">40</span></div></div>
+    <div style="display:flex;justify-content:space-between;font-weight:800;margin-top:8px"><div>Total</div><div>₹ <span id="totalPrice">0</span></div></div>
+    <button class="checkout" style="width:100%;margin-top:12px" onclick="checkout()">Checkout</button>
+  </div>
+</div>
+
+<!-- customization / detail modal -->
+<div id="modalWrap" class="modal-wrap" aria-hidden="true">
+  <div class="modal" id="modalCard">
+    <div>
+      <img id="modalImg" src="">
+    </div>
+    <div>
+      <h2 id="modalName"></h2>
+      <div class="muted" id="modalDesc"></div>
+      <div style="margin-top:10px" id="modalRating"></div>
+
+      <div style="margin-top:14px">
+        <div style="font-weight:700;margin-bottom:6px">Choose size</div>
+        <div class="size-list" id="sizeList"></div>
+      </div>
+
+      <div style="margin-top:8px">
+        <div style="font-weight:700;margin-bottom:6px">Add-ons</div>
+        <div class="options" id="addonList"></div>
+      </div>
+
+      <div style="margin-top:12px;display:flex;justify-content:space-between;align-items:center">
+        <div style="font-weight:800">₹ <span id="modalPrice">0</span></div>
+        <div>
+          <button onclick="modalQtyChange(-1)" class="qty-btn" style="padding:8px 10px">-</button>
+          <span id="modalQty">1</span>
+          <button onclick="modalQtyChange(1)" class="qty-btn" style="padding:8px 10px">+</button>
+        </div>
+      </div>
+
+      <div style="margin-top:12px;display:flex;gap:8px">
+        <button class="add-btn" onclick="confirmAddFromModal()">Add to cart</button>
+        <button class="add-btn" style="background:#eee;color:#111" onclick="closeModal()">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- floating mobile cart -->
+<div class="floating-cart" onclick="openCart()" id="floatingCart" style="display:none">🛒 <span id="floatingCount">0</span></div>
+
+<script>
+/* ========== DATA (real images from Unsplash) ========== */
+const DATA = [
+  {id:1, name:'Classic Cheeseburger', category:'Burgers', price:179, desc:'Juicy beef patty, melted cheese, lettuce, tomato.', img:'https://images.unsplash.com/photo-1550547660-d9450f859349?q=80&w=1200&auto=format&fit=crop', veg:false},
+  {id:2, name:'Veggie Deluxe', category:'Burgers', price:149, desc:'Grilled veg patty, sauces and greens.', img:'https://images.unsplash.com/photo-1553979459-0f9755f520f5?q=80&w=1200&auto=format&fit=crop', veg:true},
+  {id:3, name:'Margherita', category:'Pizzas', price:229, desc:'Tomato, basil & mozzarella.', img:'https://images.unsplash.com/photo-1548365328-5fda09f6b61c?q=80&w=1200&auto=format&fit=crop', veg:true},
+  {id:4, name:'Pepperoni Feast', category:'Pizzas', price:299, desc:'Pepperoni and extra cheese.', img:'https://images.unsplash.com/photo-1601924638867-3ec1cfef0c8c?q=80&w=1200&auto=format&fit=crop', veg:false},
+  {id:5, name:'Paneer Tikka', category:'Starters', price:169, desc:'Smoky paneer cubes with spices.', img:'https://images.unsplash.com/photo-1626082927389-d30d8fdbabf8?q=80&w=1200&auto=format&fit=crop', veg:true},
+  {id:6, name:'French Fries', category:'Starters', price:99, desc:'Crispy salted fries.', img:'https://images.unsplash.com/photo-1541592106381-b31e9677c0e5?q=80&w=1200&auto=format&fit=crop', veg:true},
+  {id:7, name:'Cold Coffee', category:'Beverages', price:89, desc:'Iced coffee with vanilla.', img:'https://images.unsplash.com/photo-1509042239860-f550ce710b93?q=80&w=1200&auto=format&fit=crop', veg:true},
+  {id:8, name:'Mint Mojito', category:'Beverages', price:109, desc:'Fresh mint, lime & soda.', img:'https://images.unsplash.com/photo-1587815071664-e955af40a0b9?q=80&w=1200&auto=format&fit=crop', veg:true},
+];
+
+/* ========== STATE ========== */
+let CART = JSON.parse(localStorage.getItem('fe_cart_v2') || '{}'); // { id_key: {id, qty, custom:{size,addons}, price} }
+let RATINGS = JSON.parse(localStorage.getItem('fe_ratings') || '{}'); // {id:rating}
+let THEME = localStorage.getItem('fe_theme') || 'light';
+let currentModal = null;
+
+/* apply saved theme */
+if(THEME === 'dark') document.documentElement.setAttribute('data-theme','dark');
+
+/* UI refs */
+const catSlider = document.getElementById('catSlider');
+const menuContent = document.getElementById('menuContent');
+const skeletons = document.getElementById('skeletons');
+const miniCount = document.getElementById('miniCount');
+const floatingCart = document.getElementById('floatingCart');
+
+/* build categories & slider */
+const categories = ['Recommended', ...[...new Set(DATA.map(d=>d.category))]];
+function renderCategorySlider(){
+  catSlider.innerHTML = categories.map((c,i)=>`<button class="cat-btn ${i===0?'active':''}" data-cat="${c}" onclick="onCatClick('${c}')">${c}</button>`).join('');
+}
+renderCategorySlider();
+
+/* ========== SIMULATE LOADING (skeleton) ========== */
+setTimeout(()=>{ // simulate network loading
+  skeletons.style.display='none';
+  menuContent.style.display='block';
+  renderMenu();
+  updateCartUI();
+}, 900);
+
+/* ========== RENDER MENU ========== */
+function renderMenu(filtered = null){
+  const vegOnly = document.getElementById('vegOnly')?.checked;
+  const sortVal = document.getElementById('sortSel')?.value || 'popular';
+  // prepare list (apply filter if provided)
+  let items = filtered !== null ? filtered : DATA.slice();
+
+  if(vegOnly) items = items.filter(x => x.veg);
+
+  // group
+  const grouped = {};
+  grouped['Recommended'] = items.slice(0,4);
+  items.forEach(i=>{ if(!grouped[i.category]) grouped[i.category]=[]; grouped[i.category].push(i); });
+
+  // sorting inside groups if needed
+  if(sortVal === 'price_asc'){ for(const k in grouped) grouped[k].sort((a,b)=>a.price-b.price); }
+  if(sortVal === 'price_desc'){ for(const k in grouped) grouped[k].sort((a,b)=>b.price-a.price); }
+
+  let html = '';
+  for(const cat of categories){
+    const itemsList = grouped[cat] || [];
+    if(itemsList.length===0) continue;
+    html += `<div class="category-block" id="block-${cat.replace(/\s+/g,'')}">
+      <div class="category-title"><h3>${cat}</h3><div class="muted">${itemsList.length} items</div></div>`;
+    for(const dish of itemsList){
+      const rating = RATINGS[dish.id] || 0;
+      html += `<div class="dish" data-id="${dish.id}" data-name="${escapeHtml(dish.name)}">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:start">
+            <div>
+              <h4 style="margin:0">${dish.veg?'<span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:green;margin-right:8px"></span>':'<span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:#b30000;margin-right:8px"></span>'}${dish.name}</h4>
+              <div class="muted">${dish.desc}</div>
+              <div class="meta">
+                <span class="stars">${renderStars(dish.id)}</span> &nbsp; • &nbsp; <span class="muted">${dish.category}</span>
+              </div>
+            </div>
+            <div class="row actions">
+              <div class="price">₹ ${dish.price}</div>
+              <div class="qty-controls" id="card-qty-${dish.id}">
+                ${getCardQtyUI(dish.id)}
+              </div>
+              <button class="fav-btn" onclick="toggleFav(event, ${dish.id})" title="Favourite">♡</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="right">
+          <img src="${dish.img}" alt="${escapeHtml(dish.name)}" onclick="openModal(${dish.id})">
+        </div>
+      </div>`;
+    }
+    html += `</div>`;
+  }
+  menuContent.innerHTML = html;
+  // attach listeners for stars
+  document.querySelectorAll('.star').forEach(s=>{
+    s.onclick = (e)=>{ const id = +e.target.dataset.id; const val = +e.target.dataset.val; setRating(id,val); renderMenu(); };
+  });
+  // update quantity controls events
+  document.querySelectorAll('[id^="card-qty-"]').forEach(qwrap=>{
+    const id = +qwrap.id.replace('card-qty-','');
+    attachQtyControls(id);
+  });
+}
+
+/* helpers for star UI */
+function renderStars(id){
+  const s = RATINGS[id] || 0;
+  let out = '';
+  for(let i=1;i<=5;i++){
+    out += `<span class="star ${i<=s? '':'inactive'}" data-id="${id}" data-val="${i}">★</span>`;
+  }
+  return out;
+}
+function setRating(id,val){
+  RATINGS[id]=val;
+  localStorage.setItem('fe_ratings',JSON.stringify(RATINGS));
+}
+
+/* quantity UI: if in cart show + / -, else show Add */
+function getCardQtyUI(id){
+  const key = String(id);
+  const entry = CART[key];
+  if(entry && entry.qty>0){
+    return `<button onclick="changeQty(${id},-1)">−</button><div style="min-width:26px;text-align:center">${entry.qty}</div><button onclick="changeQty(${id},1)">+</button>`;
+  } else {
+    return `<button class="add-btn" onclick="openModal(${id})">Customize</button>`;
+  }
+}
+function attachQtyControls(id){
+  // placeholder - changeQty already wired via inline onclick
+}
+
+/* ========== SEARCH + SUGGESTIONS ========== */
+function onSearch(text){
+  const q = text.trim().toLowerCase();
+  const suggestions = document.getElementById('suggestions');
+  if(!q){ suggestions.style.display='none'; renderMenu(); return; }
+  const matches = DATA.filter(d => d.name.toLowerCase().includes(q));
+  suggestions.innerHTML = matches.map(m=>`<div class="suggest-item" onclick="applySuggestion('${escapeJs(m.name)}')">${m.name} <span class="muted"> • ${m.category}</span></div>`).join('') || '<div class="suggest-item muted">No matches</div>';
+  suggestions.style.display='block';
+}
+function applySuggestion(name){
+  document.getElementById('searchInput').value = name;
+  document.getElementById('suggestions').style.display='none';
+  const filtered = DATA.filter(d => d.name.toLowerCase().includes(name.toLowerCase()));
+  renderMenu(filtered);
+}
+
+/* ========== CATEGORY CLICK & SCROLLSPY ========== */
+function onCatClick(cat){
+  // highlight
+  document.querySelectorAll('.cat-btn').forEach(b=>b.classList.toggle('active', b.dataset.cat===cat));
+  // scroll block into view
+  const id = 'block-' + cat.replace(/\s+/g,'');
+  const el = document.getElementById(id);
+  if(el) el.scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+/* scrollspy to active cat */
+const menuScrollEl = document.querySelector('.menu-scroll');
+menuScrollEl?.addEventListener('scroll', ()=>{
+  let top = menuScrollEl.scrollTop;
+  let active = categories[0];
+  for(const cat of categories){
+    const el = document.getElementById('block-' + cat.replace(/\s+/g,''));
+    if(!el) continue;
+    if(el.offsetTop - menuScrollEl.offsetTop - 20 <= top) active = cat;
+  }
+  document.querySelectorAll('.cat-btn').forEach(b=>b.classList.toggle('active', b.dataset.cat === active));
+});
+
+/* ========== MODAL (customization) ========== */
+const modalWrap = document.getElementById('modalWrap');
+function openModal(id){
+  const dish = DATA.find(d=>d.id===id); if(!dish) return;
+  currentModal = { id: dish.id, basePrice: dish.price, size:'Regular', addons:[], qty:1 };
+  document.getElementById('modalImg').src = dish.img;
+  document.getElementById('modalName').innerText = dish.name;
+  document.getElementById('modalDesc').innerText = dish.desc;
+  document.getElementById('modalQty').innerText = 1;
+  // sizes
+  const sizes = [{k:'Regular',m:0},{k:'Large',m:60},{k:'Half',m:-30}]; // price adjustments
+  const sizeList = document.getElementById('sizeList'); sizeList.innerHTML='';
+  sizes.forEach(s=>{
+    const btn = document.createElement('button'); btn.className='size-btn' + (s.k==='Regular'?' active':''); btn.innerText = s.k + (s.m?` (+₹${s.m})`:'' );
+    btn.onclick = ()=>{ document.querySelectorAll('.size-btn').forEach(x=>x.classList.remove('active')); btn.classList.add('active'); currentModal.size = s.k; currentModal.sizeAdj = s.m; updateModalPrice(); }
+    sizeList.appendChild(btn);
+  });
+  // addons
+  const addonList = document.getElementById('addonList'); addonList.innerHTML='';
+  const addons = [{name:'Extra Cheese', price:30},{name:'French Fries', price:49},{name:'Coleslaw',price:25}];
+  addons.forEach((a,idx)=>{
+    const row = document.createElement('div'); row.className='option';
+    row.innerHTML = `<label style="display:flex;align-items:center"><input type="checkbox" data-idx="${idx}" onchange="toggleAddon(${idx},${a.price})">${a.name}</label><div class="muted">₹ ${a.price}</div>`;
+    addonList.appendChild(row);
+  });
+  currentModal.sizeAdj = 0;
+  currentModal.addons = [];
+  updateModalPrice();
+  modalWrap.classList.add('open');
+}
+function toggleAddon(idx, price){
+  const el = document.querySelector(`input[data-idx="${idx}"]`);
+  if(el.checked) currentModal.addons.push({idx,price}); else currentModal.addons = currentModal.addons.filter(a=>a.idx!==idx);
+  updateModalPrice();
+}
+function modalQtyChange(delta){
+  currentModal.qty = Math.max(1,(currentModal.qty || 1) + delta);
+  document.getElementById('modalQty').innerText = currentModal.qty;
+  updateModalPrice();
+}
+function updateModalPrice(){
+  const base = currentModal.basePrice || 0;
+  const sizeAdj = currentModal.sizeAdj || 0;
+  const addonsTotal = (currentModal.addons || []).reduce((s,a)=>s+a.price,0);
+  const qty = currentModal.qty || 1;
+  const total = (base + sizeAdj + addonsTotal) * qty;
+  document.getElementById('modalPrice').innerText = total;
+}
+function closeModal(){ modalWrap.classList.remove('open'); currentModal=null; }
+function confirmAddFromModal(){
+  if(!currentModal) return;
+  const key = String(currentModal.id);
+  const pricePer = (currentModal.basePrice + (currentModal.sizeAdj||0) + (currentModal.addons||[]).reduce((s,a)=>s+a.price,0));
+  if(!CART[key]) CART[key] = { id: currentModal.id, qty:0, custom: {size: currentModal.size, addons: currentModal.addons}, price: pricePer };
+  CART[key].qty += currentModal.qty;
+  saveCart();
+  closeModal();
+  renderMenu();
+  animateAdd();
+}
+
+/* ========== CART LOGIC ========== */
+function saveCart(){ localStorage.setItem('fe_cart_v2', JSON.stringify(CART)); updateCartUI(); }
+function updateCartUI(){
+  const mini = document.getElementById('miniItems');
+  const countEl = document.getElementById('miniCount');
+  const floatingCount = document.getElementById('floatingCount');
+  const allKeys = Object.keys(CART);
+  if(allKeys.length===0){
+    mini.innerHTML = '<div class="muted">Your cart is empty</div>';
+  } else {
+    mini.innerHTML = allKeys.map(k=>{
+      const it = CART[k];
+      const dish = DATA.find(d=>d.id===it.id) || {};
+      return `<div style="display:flex;justify-content:space-between"><div>${dish.name} × ${it.qty}</div><div>₹ ${it.qty * it.price}</div></div>`;
+    }).join('');
+  }
+  const totalCount = allKeys.reduce((s,k)=>s + (CART[k].qty||0),0);
+  countEl.innerText = totalCount;
+  floatingCount.innerText = totalCount;
+  document.getElementById('miniCount').innerText = totalCount;
+  const subtotal = allKeys.reduce((s,k)=>s + CART[k].qty * CART[k].price,0);
+  document.getElementById('subTotal').innerText = subtotal;
+  const delivery = subtotal>499 ? 0 : 40;
+  document.getElementById('deliveryFee').innerText = delivery;
+  document.getElementById('totalPrice').innerText = subtotal + delivery;
+  // render sidebar items
+  const cartItems = document.getElementById('cartItems');
+  cartItems.innerHTML = allKeys.map(k=>{
+    const it = CART[k]; const dish = DATA.find(d=>d.id===it.id) || {};
+    return `<div class="cart-line">
+      <div>
+        <div style="font-weight:700">${dish.name}</div>
+        <div class="muted">${it.custom? it.custom.size : 'Regular'} ${it.custom && it.custom.addons && it.custom.addons.length? '• +' + it.custom.addons.length + ' add-ons': ''}</div>
+      </div>
+      <div style="text-align:right">
+        <div style="font-weight:700">₹ ${it.qty * it.price}</div>
+        <div style="display:flex;gap:6px;justify-content:flex-end;margin-top:6px">
+          <button onclick="changeQty(${it.id}, -1)" style="padding:6px;border-radius:8px;border:1px solid #eee;background:transparent;cursor:pointer">-</button>
+          <div style="padding:6px 8px;border-radius:6px;background:rgba(0,0,0,0.03)">${it.qty}</div>
+          <button onclick="changeQty(${it.id}, 1)" style="padding:6px;border-radius:8px;border:1px solid #eee;background:transparent;cursor:pointer">+</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('') || '<div class="muted">Cart is empty</div>';
+  // show/hide floating cart mobile
+  document.getElementById('floatingCount').innerText = totalCount;
+  floatingCart.style.display = window.innerWidth < 900 ? 'block' : 'none';
+}
+
+function openCart(){ document.getElementById('cartSidebar').classList.add('open'); document.getElementById('cartSidebar').setAttribute('aria-hidden','false'); }
+function closeCart(){ document.getElementById('cartSidebar').classList.remove('open'); document.getElementById('cartSidebar').setAttribute('aria-hidden','true'); }
+
+function changeQty(id, delta){
+  const key = String(id);
+  if(!CART[key]) return;
+  CART[key].qty += delta;
+  if(CART[key].qty <= 0) delete CART[key];
+  saveCart(); renderMenu();
+}
+
+/* checkout */
+function checkout(){
+  const subtotal = Object.keys(CART).reduce((s,k)=>s + CART[k].qty * CART[k].price,0);
+  alert('Checkout — Total ₹' + (subtotal + (subtotal>499?0:40)) + '\\n(Checkout flow not implemented in this demo)');
+}
+
+/* direct add (quick add) - opens customize modal for now */
+function animateAdd(){
+  // small visual feedback (pulse)
+  document.body.animate([{opacity:1},{opacity:.98},{opacity:1}],{duration:250,iterations:1});
+}
+
+/* toggle favorite (simple icon) */
+function toggleFav(e,id){
+  e.stopPropagation();
+  e.target.classList.toggle('active');
+}
+
+/* ========== UTILS ========== */
+function escapeHtml(s){ return (s||'').replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+function escapeJs(s){ return (s||'').replace(/'/g,"\\'"); }
+
+/* add to cart simple - direct (but we prefer customization) */
+function addDirect(id){
+  const key = String(id);
+  const dish = DATA.find(d=>d.id===id);
+  if(!CART[key]) CART[key] = {id: id, qty:0, price: dish.price};
+  CART[key].qty += 1; saveCart(); renderMenu(); animateAdd();
+}
+
+/* save cart helper */
+function saveCart(){ localStorage.setItem('fe_cart_v2', JSON.stringify(CART)); updateCartUI(); }
+
+/* local storage theme toggle */
+document.getElementById('darkToggle').addEventListener('click', ()=>{
+  if(document.documentElement.getAttribute('data-theme') === 'dark'){ document.documentElement.removeAttribute('data-theme'); THEME='light'; localStorage.setItem('fe_theme','light'); document.getElementById('darkToggle').innerText='🌙'; }
+  else{ document.documentElement.setAttribute('data-theme','dark'); THEME='dark'; localStorage.setItem('fe_theme','dark'); document.getElementById('darkToggle').innerText='☀️'; }
+});
+
+/* search suggestion close on outside click */
+document.addEventListener('click', (e)=>{ if(!e.target.closest('.search-wrap')) document.getElementById('suggestions').style.display='none'; });
+
+/* initial render if no loading */
+if(skeletons.style.display !== 'none'){ /* already handled by timeout above */ }
+updateCartUI();
+
+/* helper: set rating programmatically (also rerender) */
+function setRating(id, val){ RATINGS[id]=val; localStorage.setItem('fe_ratings',JSON.stringify(RATINGS)); renderMenu(); }
+
+/* small helper to support inline onclick that referenced changeQty earlier (global) */
+window.changeQty = changeQty;
+window.openModal = openModal;
+window.openCart = openCart;
+window.closeCart = closeCart;
+window.addDirect = addDirect;
+
+/* helper when resizing */
+window.addEventListener('resize', ()=>{ floatingCart.style.display = window.innerWidth < 900 ? 'block' : 'none'; });
+
+/* quick initial render after everything set up */
+setTimeout(()=>{ renderMenu(); updateCartUI(); }, 100);
+
+</script>
+</body>
+</html>

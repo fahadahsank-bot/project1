@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FoodExpress | Food Delivery</title>
+
+<link rel="stylesheet" href="style.css">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+</head>
+<body>
+
+<!-- HEADER -->
+<header id="header">
+  <h2>🍔 FoodExpress</h2>
+
+  <nav>
+    <a href="index.html" class="active">Home</a>
+    <a href="restaurants.html">Restaurants</a>
+    <a href="menu.html">Menu</a>
+    <a href="orders.html">Orders</a>
+    <a href="contact.html">Contact</a>
+  </nav>
+
+  <i id="themeToggle" class="fa-solid fa-moon theme-toggle"></i>
+
+  <i class="fa-solid fa-heart wishlist-icon" id="wishlistIcon">
+    <span id="wishCount">0</span>
+  </i>
+
+  <i class="fa-solid fa-cart-shopping" id="cartIcon">
+    <span id="cartCount">0</span>
+  </i>
+</header>
+
+<!-- CART POPUP -->
+<div class="cart-modal" id="cartModal">
+  <div class="cart-box">
+    <h2>Your Cart 🛒</h2>
+    <div id="cartItems"></div>
+    <h3>Total: ₹<span id="cartTotal">0</span></h3>
+    <button class="checkout" onclick="checkout()">Checkout</button>
+    <button class="close" onclick="closeCart()">Close</button>
+  </div>
+</div>
+
+<!-- ❤️ WISHLIST POPUP -->
+<div class="cart-modal" id="wishlistModal">
+  <div class="cart-box">
+    <h2>Your Wishlist ❤️</h2>
+    <div id="wishItems"></div>
+    <button class="close" onclick="closeWishlist()">Close</button>
+  </div>
+</div>
+
+<!-- HERO -->
+<section class="banner">
+  <div class="banner-content">
+    <h1>Fastest Food Delivery in Your City 🚚</h1>
+    <p>Order fresh & hot meals anytime, anywhere — fast delivery guaranteed!</p>
+    <div class="search-box">
+      <input id="foodInput" type="text" placeholder="Search your favourite food...">
+      <button onclick="searchFood()">Search</button>
+    </div>
+  </div>
+  <img src="https://images.pexels.com/photos/70497/pexels-photo-70497.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940" class="hero-img" alt="Food Delivery">
+</section>
+
+<!-- MENU -->
+<section class="menu">
+  <h2>🔥 Popular Food Items</h2>
+  <p class="subtitle">Delicious food delivered hot & fast</p>
+  <div class="cards" id="foodList"></div>
+</section>
+
+<!-- CTA -->
+<section class="cta">
+  <h2>Download Our App 📱</h2>
+  <p>Order food 2x faster and track delivery live in real-time.</p>
+  <button class="download-btn">Download Now</button>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <p>© 2025 FoodExpress — All Rights Reserved</p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
